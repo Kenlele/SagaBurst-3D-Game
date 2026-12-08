@@ -215,3 +215,19 @@ SagaBurst-3D-Game/
 3. **`PlayerInput` ↔ `Player.ts` 虛擬跳躍／左鍵型別與生命週期**（`IR-B3`）：補齊 `PlayerInput.isVirtualJump`、`consumeLeftGesture()` 同步與 `Player.ts:869` / `L1235` 契約，避免 `tsc` 編譯失敗。
 4. **`EquipmentUI` / `ArenaEquipmentMenu` 接線與 `z-index` 層級衝突**（`IR-B4`）：補 `session` / `onEquipChanged` / `onVisibilityChange` / `onCloseRequest`，並將 `TouchControlsOverlay` `z-index` 降至 `1001` 以下（避免蓋住 `#character-modal`）。
 5. **風險緩解與既有重用項（Stage 7/8 殘留）**：`main.ts` 行動端自動恢復守衛與動態 `import()`、`ArenaChaseRoute` + `ArenaSupportTracker` 階梯導航、`InventoryManager.rangedEnabled` 副動作鍵判斷、`#combat-equipment-hud` 重排、`vite.config.ts` 補 `mode !== 'test'`、`NPC.respawnEnabled = false` 與 `tests/release/smoke.mjs` 斷言對齊。
+
+---
+
+## Session #5 — 2026-12-08：設計文件回寫修訂與 PR 1 基礎層實作完成
+
+### 1. 本次執行項目
+- [x] 將 EGM 五階段審查之全部 4 項 Blocker 與關鍵 Major 回寫修訂至 `docs/designs/mobile-web-playability-phase1.md`（補齊 `## Risks & Mitigations`、`HumanoidAssetRegistry` 階級感知預載、`Camera → Player → Adapter.tick` 順序、`PlayerInput` ↔ `Player.ts` 虛擬跳躍契約、`EquipmentUI`/`ArenaEquipmentMenu` 接線與 `z-index: 950`、限縮 `MOBILE_PHASE1_MODES` 為 `quick-duel`）。
+- [x] 依 TDD（Red → Green）完成 **PR 1** 全部程式碼與單元測試：
+  - 新增：`src/platform/PlatformCapabilities.ts`、`src/platform/MobileFeatureGate.ts`、`src/input/InputControlSession.ts`、`src/input/TouchStateMachine.ts`、`src/input/TouchCombatAdapter.ts`
+  - 修改：`src/player/PlayerInput.ts`、`src/player/Player.ts`、`src/world/NPC.ts`、`src/rendering/SceneRenderer.ts`、`src/world/RuntimeGltfLoader.ts`、`src/world/HumanoidAssetRegistry.ts`、`src/audio/SoundManager.ts`
+  - 測試：`tests/ui/PlatformCapabilities.test.ts`、`tests/ui/PlayerInputPointerLock.test.ts`、`tests/movement/TouchControlsState.test.ts`、`tests/audio/SoundManagerResume.test.ts`
+- [x] 驗證全數通過：PR 1 Vitest 17/17（max `2.3ms`）、相鄰測試 8/8（max `4.4ms`）、`lint:test` 0 errors、`typecheck:test` 0 diagnostics、`build:web` 與 `build:desktop` 皆成功。
+
+### 2. 下一步
+- 實作 **PR 2**：條件式 PWA Vite plugin + 不透明圖示（`src/platform/pwa/`）+ `tests/release/smoke.mjs` 斷言、`index.html` safe-area 與關閉鈕、`ViewportOrientationGuard`、`EquipmentUI` / `ArenaEquipmentMenu` 接線、`main.ts` 啟動屬性與觸控自動恢復守衛。
+- 接著實作 **PR 3**：`TouchControlsOverlay`、`QuickDuelConfig`、`QuickDuelSetupUI`、`QuickDuelScene`、`MainMenuUI` 入口與 `ai_share/ARCHITECTURE.md` 更新。

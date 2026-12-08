@@ -37,6 +37,7 @@ import { BattleReferenceUI } from './ui/BattleReferenceUI'
 import { BattleSetupUI } from './ui/BattleSetupUI'
 import { CampaignSetupUI } from './ui/CampaignSetupUI'
 import { MainMenuUI } from './ui/MainMenuUI'
+import type { QuickDuelConfig } from './arena/QuickDuelConfig'
 import { applyPlatformDocumentAttributes, platformCapabilities } from './platform/PlatformCapabilities'
 import { installViewportOrientationGuard } from './platform/ViewportOrientationGuard'
 import { HorseAssetLoadError } from './world/HorseAssetRegistry'
@@ -525,10 +526,72 @@ async function bootstrap(): Promise<void> {
     )
   }
 
+  let quickDuelLaunchPending = false
+  let showQuickDuelSetup: (initialConfig?: QuickDuelConfig) => Promise<void>
+
+  const launchQuickDuel = async (config: QuickDuelConfig): Promise<void> => {
+    if (quickDuelLaunchPending) return
+    quickDuelLaunchPending = true
+    document.getElementById('asset-loading-status')?.remove()
+    const status = document.createElement('div')
+    status.id = 'asset-loading-status'
+    status.style.cssText = 'position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#171411;color:#f1e4c6;font:16px system-ui;padding:24px;text-align:center'
+    status.textContent = '正在載入快速 1v1 競技場…'
+    document.body.appendChild(status)
+    try {
+      const { QuickDuelScene } = await import('./arena/QuickDuelScene')
+      const duel = await QuickDuelScene.create(
+        container!,
+        config,
+        {
+          onChangeSettings: current => { void showQuickDuelSetup(current) },
+          onReturnToMenu: () => showHome(),
+        },
+        text => { status.textContent = text },
+      )
+      status.remove()
+      quickDuelLaunchPending = false
+      duel.start()
+    } catch (error) {
+      status.remove()
+      quickDuelLaunchPending = false
+      console.error('[QuickDuel] Scene load failed', error)
+      showCareerRecoveryError('快速 1v1 競技場載入失敗，請檢查網路後重試。', () => {
+        document.getElementById('career-recovery-error')?.remove()
+        void launchQuickDuel(config)
+      }, '重試載入')
+      const back = document.createElement('button')
+      back.textContent = '返回主選單'
+      back.onclick = () => {
+        document.getElementById('career-recovery-error')?.remove()
+        showHome()
+      }
+      document.getElementById('career-recovery-error')?.append(back)
+    }
+  }
+
+  showQuickDuelSetup = async (initialConfig?: QuickDuelConfig): Promise<void> => {
+    const { QuickDuelSetupUI } = await import('./arena/QuickDuelSetupUI')
+    const setupUI = new QuickDuelSetupUI(initialConfig)
+    setupUI.mount(
+      document.body,
+      config => {
+        setupUI.destroy()
+        void launchQuickDuel(config)
+      },
+      () => {
+        setupUI.destroy()
+        showHome()
+      },
+    )
+  }
+
   showHome = (): void => {
     sessionStorage.removeItem(TOWN_ENTRY_KEY)
     const menu = new MainMenuUI()
     menu.mount(document.body, {
+      capabilities: caps,
+      onQuickDuel: () => { menu.destroy(); void showQuickDuelSetup() },
       onTrainingGround: () => { menu.destroy(); void launchGame(undefined, undefined, true) },
       onCareer: () => { menu.destroy(); enterCareerTown(container!, launchCareerCombat, showHome, handleCareerMissionError, launchCareerTutorial) },
       onCoop: () => {

@@ -1,0 +1,313 @@
+/* ── Touch-Mode Scoped Global & HUD Overrides ── */
+html[data-input-mode="touch"],
+html[data-input-mode="touch"] body {
+  height: 100dvh;
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html[data-input-mode="touch"] #canvas-container {
+  width: 100vw;
+  height: 100dvh;
+  touch-action: none;
+}
+
+html[data-input-mode="touch"] #controls-hint {
+  display: none !important;
+}
+
+html[data-input-mode="touch"] #vital-bars {
+  top: max(10px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  bottom: auto;
+  transform: scale(0.86);
+  transform-origin: top left;
+}
+
+html[data-input-mode="touch"] #shield-hud {
+  top: calc(max(10px, env(safe-area-inset-top)) + 52px);
+  left: max(12px, env(safe-area-inset-left));
+  bottom: auto;
+  font-size: 13px;
+}
+
+html[data-input-mode="touch"] #combat-equipment-hud {
+  top: calc(max(10px, env(safe-area-inset-top)) + 56px);
+  right: max(12px, env(safe-area-inset-right));
+  bottom: auto;
+  left: auto;
+}
+
+html[data-input-mode="touch"] #arrow-count-box,
+html[data-input-mode="touch"] #enemy-hud,
+html[data-input-mode="touch"] #vital-bars > * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Short-landscape #character-modal adaptation (e.g. 852x393 iPhone 15 Pro) */
+html[data-input-mode="touch"] #character-modal {
+  width: min(760px, calc(100vw - max(16px, env(safe-area-inset-left)) - max(16px, env(safe-area-inset-right))));
+  height: min(620px, calc(100dvh - max(16px, env(safe-area-inset-top)) - max(16px, env(safe-area-inset-bottom))));
+  padding: 12px 16px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-input-mode="touch"] #character-modal h2 {
+  font-size: 17px;
+  margin-bottom: 10px;
+  padding: 4px 52px 6px;
+}
+
+html[data-input-mode="touch"] #character-modal .equipment-tabs {
+  margin-bottom: 10px;
+}
+
+html[data-input-mode="touch"] #character-modal .equipment-tab {
+  min-height: 40px;
+  padding: 6px 8px;
+  font-size: 14px;
+}
+
+html[data-input-mode="touch"] #character-modal .equipment-panel,
+html[data-input-mode="touch"] #character-modal #inventory-list,
+html[data-input-mode="touch"] #character-modal #skill-list {
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+
+html[data-input-mode="touch"] #character-modal .btn-equip {
+  min-height: 40px;
+  font-size: 14px;
+}
+
+/* Short-landscape MainMenu fix (avoid flex top clipping) */
+html[data-input-mode="touch"] #main-menu-container {
+  justify-content: flex-start;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding:
+    max(16px, env(safe-area-inset-top))
+    max(20px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom))
+    max(20px, env(safe-area-inset-left));
+  height: 100dvh;
+}
+
+html[data-input-mode="touch"] #main-menu-container > .setup-header {
+  margin-top: auto;
+}
+
+html[data-input-mode="touch"] #main-menu-container > .main-menu-desktop-footer {
+  margin-bottom: auto;
+}
+
+.main-menu-desktop-footer {
+  margin-top: 18px;
+  padding: 10px 16px;
+  max-width: 680px;
+  border: 1px solid rgba(232, 201, 106, 0.25);
+  border-radius: 8px;
+  background: rgba(20, 17, 14, 0.78);
+  color: #bfb5a3;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+/* ── Dual-Thumb Touch Controls Overlay (z-index < #lock-overlay 1000 & #character-modal 1001) ── */
+#touch-controls-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+#touch-controls-overlay.hidden {
+  display: none;
+}
+
+.touch-zone-joystick {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 46%;
+  height: 100%;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.touch-zone-look {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 54%;
+  height: 100%;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.touch-joystick-base {
+  position: absolute;
+  width: 118px;
+  height: 118px;
+  margin-left: -59px;
+  margin-top: -59px;
+  border-radius: 50%;
+  border: 2px solid rgba(232, 201, 106, 0.55);
+  background: rgba(18, 15, 12, 0.35);
+  pointer-events: none;
+  opacity: 0.38;
+  transition: opacity 0.12s ease, border-color 0.12s ease;
+}
+
+.touch-joystick-base.active {
+  opacity: 0.92;
+}
+
+.touch-joystick-base.sprinting {
+  border-color: #f6c94c;
+  box-shadow: 0 0 18px rgba(246, 201, 76, 0.45);
+}
+
+.touch-joystick-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 48px;
+  height: 48px;
+  margin-left: -24px;
+  margin-top: -24px;
+  border-radius: 50%;
+  border: 2px solid rgba(246, 224, 158, 0.85);
+  background: rgba(232, 201, 106, 0.45);
+  pointer-events: none;
+}
+
+.touch-utility-bar {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+  z-index: 2;
+}
+
+.touch-util-btn {
+  min-width: 68px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1.5px solid rgba(232, 201, 106, 0.55);
+  border-radius: 10px;
+  background: rgba(20, 17, 13, 0.82);
+  color: #f3e6c8;
+  font-size: 14px;
+  font-weight: 600;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.touch-util-btn:active {
+  background: rgba(232, 201, 106, 0.28);
+}
+
+.touch-combat-cluster {
+  position: absolute;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: 196px;
+  height: 172px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.touch-action-btn {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 50%;
+  border: 2px solid rgba(232, 201, 106, 0.65);
+  background: rgba(20, 17, 13, 0.78);
+  color: #f6ead2;
+  font-weight: 700;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.touch-action-btn.pressed {
+  background: rgba(232, 201, 106, 0.38);
+  border-color: #f6d576;
+  transform: scale(0.95);
+}
+
+.touch-action-btn.cancelled {
+  background: rgba(196, 54, 48, 0.72);
+  border-color: #ff8c86;
+}
+
+.touch-btn-attack {
+  right: 0;
+  bottom: 0;
+  width: 76px;
+  height: 76px;
+  font-size: 15px;
+}
+
+.touch-btn-secondary {
+  right: 92px;
+  bottom: 16px;
+  width: 72px;
+  height: 72px;
+  font-size: 14px;
+}
+
+.touch-btn-secondary.hidden {
+  display: none;
+}
+
+.touch-btn-jump {
+  right: 8px;
+  bottom: 96px;
+  width: 56px;
+  height: 56px;
+  font-size: 13px;
+}
+
+.touch-cancel-hint {
+  position: absolute;
+  right: 112px;
+  bottom: 102px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 168, 120, 0.65);
+  background: rgba(24, 16, 14, 0.88);
+  color: #ffd0b8;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  display: none;
+}
+
+.touch-cancel-hint.visible {
+  display: block;
+}
+
+.touch-cancel-hint.active {
+  background: rgba(185, 48, 42, 0.92);
+  border-color: #ff9c97;
+  color: #fff;
+}

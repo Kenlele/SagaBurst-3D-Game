@@ -1,6 +1,6 @@
 import { CHARACTER_LOD_DISTANCES, HUMANOID_ANIMATION_THROTTLE_DISTANCE, deferFarHumanoidPose } from './CharacterLODPolicy'
 import type { ArticulatedFingerPoses } from './FingerContactPolicy'
-import { getOrdinarySoldierAssetId } from '../combat/OrdinarySoldierProfile'
+import { getOrdinarySoldierAssetId, type OrdinarySoldierTier } from '../combat/OrdinarySoldierProfile'
 import { prepareSeatSupport } from './SkinnedSeatContact'
 import type { FittedHumanoidClothRig } from './FittedHumanoidCloth'
 import { prepareAuthoredBowContacts } from './BowDrawHand'
@@ -1045,13 +1045,20 @@ function validateEmbeddedAnimations(faction: CharacterFaction, manifest: Humanoi
   }
 }
 
+export interface OrdinaryHumanoidTarget {
+  readonly faction: CharacterFaction
+  readonly tier: OrdinarySoldierTier
+}
+
 export class HumanoidAssetRegistry {
   private static readonly templates = new Map<CharacterFaction, HumanoidTemplate>()
+  private static readonly templateLoads = new Map<CharacterFaction, Promise<void>>()
   private static preloadPromise: Promise<void> | null = null
   private static readonly assets = new Map<string, HumanoidTemplate>()
   private static readonly assetLoads = new Map<string, Promise<void>>()
 
   static preloadAsset(descriptor: HumanoidAssetDescriptor): Promise<void> {
+    if (this.assets.has(descriptor.assetId)) return Promise.resolve()
     let pending = this.assetLoads.get(descriptor.assetId)
     if (!pending) {
       pending = this.loadTemplate(descriptor.faction, descriptor.assetId, descriptor).then(template => {
@@ -1062,13 +1069,68 @@ export class HumanoidAssetRegistry {
     return pending
   }
 
+  private static preloadOrdinaryTemplate(faction: CharacterFaction): Promise<void> {
+    if (this.templates.has(faction)) return Promise.resolve()
+    let pending = this.templateLoads.get(faction)
+    if (!pending) {
+      pending = this.loadTemplate(faction, faction, ORDINARY_HUMANOID_ASSETS[faction]).then(template => {
+        this.templates.set(faction, template)
+      }).catch(error => { this.templateLoads.delete(faction); throw error })
+      this.templateLoads.set(faction, pending)
+    }
+    return pending
+  }
+
   static get ready(): boolean {
     return this.templates.has('viking') && this.templates.has('roman')
       && Object.keys(TIERED_ORDINARY_HUMANOID_ASSETS).every(id => this.assets.has(id))
   }
 
+  /** Fine-grained readiness check so scoped preload scenes can instantiate loaded targets without loading all 6 ordinary sets. */
+  static isVisualReady(config: CharacterVisualConfig, assetId?: string): boolean {
+    const resolved = resolveHumanoidAssetId(config, assetId)
+    return resolved ? this.assets.has(resolved) : this.templates.has(config.faction)
+  }
+
+  /** Preloads only the requested ordinary `(faction, tier)` humanoid models with bounded concurrency. */
+  static async preloadOrdinaryTargets(
+    targets: readonly OrdinaryHumanoidTarget[],
+    maxConcurrency = 2,
+  ): Promise<void> {
+    const tasks: Array<() => Promise<void>> = []
+    const seen = new Set<string>()
+    for (const target of targets) {
+      if (target.tier === 3) {
+        const key = `template:${target.faction}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        tasks.push(() => this.preloadOrdinaryTemplate(target.faction))
+      } else {
+        const id = `${target.faction}-t${target.tier}` as keyof typeof TIERED_ORDINARY_HUMANOID_ASSETS
+        const descriptor = TIERED_ORDINARY_HUMANOID_ASSETS[id]
+        const key = `asset:${descriptor.assetId}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        tasks.push(() => this.preloadAsset(descriptor))
+      }
+    }
+    const limit = Math.max(1, Math.min(Math.floor(maxConcurrency), tasks.length || 1))
+    let nextIndex = 0
+    await Promise.all(Array.from({ length: limit }, async () => {
+      while (nextIndex < tasks.length) {
+        const current = nextIndex++
+        await tasks[current]()
+      }
+    }))
+  }
+
   static preload(): Promise<void> {
-    if (!this.preloadPromise) this.preloadPromise = this.loadAll()
+    if (!this.preloadPromise) {
+      this.preloadPromise = this.loadAll().catch(error => {
+        this.preloadPromise = null
+        throw error
+      })
+    }
     return this.preloadPromise
   }
 
@@ -1202,11 +1264,11 @@ export class HumanoidAssetRegistry {
   }
 
   private static async loadAll(): Promise<void> {
-    await Promise.all([this.preloadAsset(BANDIT_ASSET),
+    await Promise.all([
+      this.preloadAsset(BANDIT_ASSET),
       ...Object.values(TIERED_ORDINARY_HUMANOID_ASSETS).map(descriptor => this.preloadAsset(descriptor)),
-      ...(['viking', 'roman'] as const).map(async faction => {
-      this.templates.set(faction, await this.loadTemplate(faction, faction, ORDINARY_HUMANOID_ASSETS[faction]))
-    })])
+      ...(['viking', 'roman'] as const).map(faction => this.preloadOrdinaryTemplate(faction)),
+    ])
   }
 
   /**

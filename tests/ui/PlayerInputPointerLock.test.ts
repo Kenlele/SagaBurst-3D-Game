@@ -1,4 +1,5 @@
 import { afterEach,describe,expect,it,onTestFinished,vi } from 'vitest';
+import { createTouchControlSession } from '../../src/input/InputControlSession';
 import { PlayerInput } from '../../src/player/PlayerInput';
 
 /** Event listeners are real; no Player, camera or rendered scene is constructed. */
@@ -70,5 +71,55 @@ describe('PlayerInput ownership', () => {
     h.key('KeyW'); h.mouse('mousedown', 0)
     expect(h.input.keys.KeyW).toBeUndefined()
     expect(h.input.consumeLeftClick()).toBe(false)
+  })
+
+  it('drives isLocked from touch-active session, ignores synthetic mouse events, and clears virtual inputs on release', () => {
+    const win = Object.assign(new EventTarget(), { location: { search: '' } })
+    const doc = Object.assign(new EventTarget(), { pointerLockElement: null as object | null })
+    vi.stubGlobal('window', win); vi.stubGlobal('document', doc)
+    const session = createTouchControlSession()
+    const input = new PlayerInput(session)
+    onTestFinished(() => { input.dispose(); session.dispose() })
+
+    expect(session.requiresPointerLock).toBe(false)
+    expect(input.isLocked).toBe(false)
+
+    session.acquire()
+    expect(input.isLocked).toBe(true)
+
+    // Synthetic browser mouse events must be ignored in touch-active mode
+    win.dispatchEvent(Object.assign(new Event('mousedown'), { button: 0 }))
+    doc.dispatchEvent(Object.assign(new Event('mousemove'), { movementX: 25, movementY: -10 }))
+    expect(input.isLeftMouseDown).toBe(false)
+    expect(input.consumeLeftClick()).toBe(false)
+    expect(input.consumeMouseDelta()).toEqual({ dx: 0, dy: 0 })
+
+    // Virtual channel drives move, jump, buttons, and look delta
+    input.setVirtualMove(0.5, 0.8, true)
+    input.setVirtualJump(true)
+    input.setVirtualLeftButton(true)
+    input.triggerVirtualLeftClick()
+    input.setVirtualRightButton(true)
+    input.addVirtualLookDelta(12, -4)
+
+    expect(input.getVirtualMove()).toEqual({ x: 0.5, y: 0.8, sprint: true })
+    expect(input.isVirtualJump).toBe(true)
+    expect(input.isLeftMouseDown).toBe(true)
+    expect(input.isRightMouseDown).toBe(true)
+    expect(input.consumeLeftClick()).toBe(true)
+    expect(input.consumeMouseDelta()).toEqual({ dx: 12, dy: -4 })
+
+    // consumeLeftGesture clears virtual left button and edges
+    input.triggerVirtualLeftRelease()
+    input.consumeLeftGesture()
+    expect(input.isLeftMouseDown).toBe(false)
+    expect(input.consumeLeftClickRelease()).toBe(false)
+
+    // Releasing session clears every virtual channel
+    session.release('equipment')
+    expect(input.isLocked).toBe(false)
+    expect(input.getVirtualMove()).toBeNull()
+    expect(input.isVirtualJump).toBe(false)
+    expect(input.isRightMouseDown).toBe(false)
   })
 })

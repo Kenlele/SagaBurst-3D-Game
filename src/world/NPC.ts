@@ -1027,10 +1027,12 @@ export class NPC {
       civilian: townCategory === 'civilian',
       civilianStyle,
     } as const
+    const resolvedVisualAssetId = faction === Faction.BANDIT ? 'bandit' : this.visualAssetId
+    const visualReady = HumanoidAssetRegistry.isVisualReady(visualConfig, resolvedVisualAssetId)
     const allowLegacyFixture = import.meta.env.MODE === 'test'
       || (import.meta.env.DEV && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('legacyhumanoids'))
-    const visual = HumanoidAssetRegistry.ready
-      ? HumanoidAssetRegistry.createCharacterVisual(this.characterVisualGroup, visualConfig, faction === Faction.BANDIT ? 'bandit' : this.visualAssetId)
+    const visual = visualReady
+      ? HumanoidAssetRegistry.createCharacterVisual(this.characterVisualGroup, visualConfig, resolvedVisualAssetId)
       : allowLegacyFixture
         ? buildCharacterVisual(this.characterVisualGroup, visualConfig)
         : (() => { throw new Error(`${visualConfig.faction} humanoid assets were not preloaded`) })()
@@ -1042,7 +1044,7 @@ export class NPC {
       this.banditHammerTip = this.bodyMesh.getObjectByName('hammer_tip')
       this.banditHammerGrip = this.bodyMesh.getObjectByName('hammer_grip')
     }
-    if (HumanoidAssetRegistry.ready && this.rig.pelvis) {
+    if (visualReady && this.rig.pelvis) {
       this.characterVisualGroup.updateWorldMatrix(true, true)
       this.rig.pelvis.getWorldPosition(this._tmpPelvisWorld)
       this.externalPelvisHeight = this.characterVisualGroup.worldToLocal(this._tmpPelvisWorld).y

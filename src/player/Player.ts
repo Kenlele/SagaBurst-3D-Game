@@ -48,6 +48,7 @@ import {
 } from '../world/CharacterBowVisual'
 import {
   getDirectionalMovementFromKeyboard,
+  getDirectionalMovementFromVector,
   getEffectiveSpeedMultiplier,
   FORWARD_SPEED_MULTIPLIER,
 } from '../movement/DirectionalMovement'
@@ -377,22 +378,23 @@ export class Player {
     this.rig?.animation?.stop()
     disposeHumanoidInstanceSkeletons(this.characterVisualGroup)
     this.characterVisualGroup.clear()
-    this.characterVisualGroup.position.y = HumanoidAssetRegistry.ready
-      ? -PLAYER_HALF_HEIGHT
-      : PLAYER_VISUAL_GROUND_OFFSET
     const config = {
       faction: this.visualFaction,
       tier,
       isPlayer: true,
     } as const
+    const visualReady = HumanoidAssetRegistry.isVisualReady(config, this.heroAssetId ?? undefined)
+    this.characterVisualGroup.position.y = visualReady
+      ? -PLAYER_HALF_HEIGHT
+      : PLAYER_VISUAL_GROUND_OFFSET
     const allowLegacyFixture = import.meta.env.MODE === 'test'
       || (import.meta.env.DEV && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('legacyhumanoids'))
-    const parts = HumanoidAssetRegistry.ready
+    const parts = visualReady
       ? HumanoidAssetRegistry.createCharacterVisual(this.characterVisualGroup, config, this.heroAssetId ?? undefined)
       : allowLegacyFixture
         ? buildCharacterVisual(this.characterVisualGroup, config)
         : (() => { throw new Error('Viking humanoid assets were not preloaded') })()
-    this.usesExternalForwardAdapter = HumanoidAssetRegistry.ready
+    this.usesExternalForwardAdapter = visualReady
     // Project humanoids are exported facing the same +Z gameplay heading used
     // by mounts and movement. Keep the render adapter unrotated; group yaw is
     // therefore the actual desired world heading.
@@ -400,7 +402,7 @@ export class Player {
     this.rig = parts.rig
     this.bodyHitNodes = [this.rig.left.elbow, this.rig.left.wrist, this.rig.right.elbow, this.rig.right.wrist, this.rig.leftLeg.ankle, this.rig.rightLeg.ankle]
     this.externalPelvisHeight = 0
-    if (HumanoidAssetRegistry.ready && this.rig.pelvis) {
+    if (visualReady && this.rig.pelvis) {
       this.characterVisualGroup.updateWorldMatrix(true, true)
       this.rig.pelvis.getWorldPosition(this._tmpPelvisWorld)
       this.externalPelvisHeight = this.characterVisualGroup.worldToLocal(this._tmpPelvisWorld).y
@@ -866,7 +868,10 @@ export class Player {
 
   update(
     dt: number,
-    input: Pick<PlayerInput, 'keys' | 'isLeftMouseDown' | 'isRightMouseDown' | 'consumeLeftClick' | 'consumeLeftClickRelease'>,
+    input: Pick<PlayerInput, 'keys' | 'isLeftMouseDown' | 'isRightMouseDown' | 'consumeLeftClick' | 'consumeLeftClickRelease'> & {
+      getVirtualMove?: PlayerInput['getVirtualMove']
+      readonly isVirtualJump?: boolean
+    },
     cameraYaw: number,
     cameraAimPoint: THREE.Vector3,
     obstacles: ObstacleData[],
@@ -1029,25 +1034,35 @@ export class Player {
     const forward = this._tmpForward.set(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw))
     const right   = this._tmpRight.set( Math.cos(cameraYaw), 0, -Math.sin(cameraYaw))
 
+    const virtualMove = input.getVirtualMove?.() ?? null
     const moveDir = this._tmpMoveDir.set(0, 0, 0)
-    if (input.keys['KeyW']) moveDir.addScaledVector(forward, 1)
-    if (input.keys['KeyS']) moveDir.addScaledVector(forward, -1)
-    if (input.keys['KeyA']) moveDir.addScaledVector(right, -1)
-    if (input.keys['KeyD']) moveDir.addScaledVector(right, 1)
+    if (virtualMove) {
+      moveDir.addScaledVector(forward, virtualMove.y)
+      moveDir.addScaledVector(right, virtualMove.x)
+    } else {
+      if (input.keys['KeyW']) moveDir.addScaledVector(forward, 1)
+      if (input.keys['KeyS']) moveDir.addScaledVector(forward, -1)
+      if (input.keys['KeyA']) moveDir.addScaledVector(right, -1)
+      if (input.keys['KeyD']) moveDir.addScaledVector(right, 1)
+    }
 
     const isMoving = moveDir.lengthSq() > 0
     if (isMoving) {
       moveDir.normalize()
     }
 
-    const directionalPolicy = getDirectionalMovementFromKeyboard(
-      Boolean(input.keys['KeyW']),
-      Boolean(input.keys['KeyS']),
-      Boolean(input.keys['KeyA']),
-      Boolean(input.keys['KeyD']),
-    )
+    const directionalPolicy = virtualMove
+      ? (isMoving ? getDirectionalMovementFromVector(forward, moveDir) : null)
+      : getDirectionalMovementFromKeyboard(
+          Boolean(input.keys['KeyW']),
+          Boolean(input.keys['KeyS']),
+          Boolean(input.keys['KeyA']),
+          Boolean(input.keys['KeyD']),
+        )
 
-    const wantSprint = input.keys['ShiftLeft'] || input.keys['ShiftRight']
+    const wantSprint = virtualMove
+      ? virtualMove.sprint
+      : Boolean(input.keys['ShiftLeft'] || input.keys['ShiftRight'])
     const canSprint = Boolean(directionalPolicy?.canSprint)
 
     if (wantSprint && canSprint && isMoving && this.stamina >= STAMINA_SPRINT_MIN && !this.isSwinging && !this.aiming) {
@@ -1232,7 +1247,7 @@ export class Player {
       clampToPlayableWorld(this.group.position, this.playableWorldBound)
 
       // Jump
-      if (input.keys['Space'] && this.onGround) {
+      if ((input.keys['Space'] || input.isVirtualJump) && this.onGround) {
         this.velY = JUMP_VELOCITY
         this.onGround = false
       }

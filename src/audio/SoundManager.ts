@@ -115,6 +115,11 @@ interface BattleImpactVoice {
   sequence: number
 }
 
+export interface SoundManagerOptions {
+  /** Preload the full V3 battle audio pack at construction. Defaults to true. */
+  readonly preloadOnStart?: boolean
+}
+
 export class SoundManager {
   private ctx: AudioContext | null = null
   private readonly buffers = new Map<PlaybackAsset, AudioBuffer>()
@@ -139,18 +144,20 @@ export class SoundManager {
   private finishCareerSpeech: (() => void) | null = null
   private finishTownAlarm: (() => void) | null = null
 
-  constructor() {
-    void this.preload()
+  constructor(options?: SoundManagerOptions) {
+    if (options?.preloadOnStart !== false) {
+      void this.preload()
+    }
   }
 
-  /** Unlock and initialize AudioContext on a user interaction gesture. */
+  /** Unlock and initialize AudioContext on a user interaction gesture (covers iOS 'interrupted'). */
   unlockAudio(): void {
     try {
       if (!this.ctx && typeof window !== 'undefined') {
         const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
         if (AudioCtx) this.ctx = new AudioCtx()
       }
-      if (this.ctx && this.ctx.state === 'suspended') {
+      if (this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed') {
         this.ctx.resume().catch(() => {})
       }
     } catch {

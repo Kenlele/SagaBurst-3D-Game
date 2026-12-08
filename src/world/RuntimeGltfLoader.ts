@@ -9,6 +9,14 @@ export const BASIS_TRANSCODER_PATH = 'models/mounts/v1/horse/basis/'
 
 let detectionRenderer: THREE.WebGLRenderer | undefined
 let sharedKtx2: SharedKtx2Loader | undefined
+let configuredKtx2WorkerLimit: number | undefined
+
+/** Caps KTX2 WASM transcoder workers on mobile scenes to reduce iOS WebKit peak memory. */
+export function configureSharedKtx2WorkerLimit(limit: number): void {
+  const clamped = Math.max(1, Math.floor(limit))
+  configuredKtx2WorkerLimit = clamped
+  sharedKtx2?.setWorkerLimit(clamped)
+}
 
 /** Renderers created by scenes register here; transcode targets follow the first one's GPU formats. */
 export function registerTextureRenderer(renderer: THREE.WebGLRenderer): void {
@@ -41,7 +49,12 @@ export function sharedKtx2Loader(): KTX2Loader {
 }
 
 function ktx2Loader(): SharedKtx2Loader {
-  sharedKtx2 ??= new SharedKtx2Loader().setTranscoderPath(publicAssetUrl(BASIS_TRANSCODER_PATH)) as SharedKtx2Loader
+  if (!sharedKtx2) {
+    sharedKtx2 = new SharedKtx2Loader().setTranscoderPath(publicAssetUrl(BASIS_TRANSCODER_PATH)) as SharedKtx2Loader
+    if (configuredKtx2WorkerLimit !== undefined) {
+      sharedKtx2.setWorkerLimit(configuredKtx2WorkerLimit)
+    }
+  }
   return sharedKtx2
 }
 

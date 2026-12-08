@@ -231,3 +231,17 @@ SagaBurst-3D-Game/
 ### 2. 下一步
 - 實作 **PR 2**：條件式 PWA Vite plugin + 不透明圖示（`src/platform/pwa/`）+ `tests/release/smoke.mjs` 斷言、`index.html` safe-area 與關閉鈕、`ViewportOrientationGuard`、`EquipmentUI` / `ArenaEquipmentMenu` 接線、`main.ts` 啟動屬性與觸控自動恢復守衛。
 - 接著實作 **PR 3**：`TouchControlsOverlay`、`QuickDuelConfig`、`QuickDuelSetupUI`、`QuickDuelScene`、`MainMenuUI` 入口與 `ai_share/ARCHITECTURE.md` 更新。
+
+---
+
+## Session #6（接續同日）— 2026-12-08：PR 2 條件式 PWA、直立守衛與裝備彈窗觸控化完成
+
+### 1. 本次執行項目
+- [x] 產製不透明 `#171411` 底色 `src/platform/pwa/icon-180.png`、`icon-512.png`，並於 `vite.config.ts` 加入條件式 Web-only PWA plugin（`mode !== 'desktop' && mode !== 'test'`）。
+- [x] 更新 `index.html`（`viewport-fit=cover`、`#shield-hud` 完整 inline style 移至 `<style>`、`#character-modal-close` 關閉鈕）。
+- [x] 新增 `src/platform/ViewportOrientationGuard.ts` 與 `orientation-guard.css`（`z-index: 20000`、`isPortraitViewport` 純函式與單例訂閱）。
+- [x] 更新 `src/ui/EquipmentUI.ts`、`src/arena/ArenaEquipmentMenu.ts`（`onCloseRequest`、`open()`/`toggle()`、`session` / `onEquipChanged` / `onVisibilityChange`、外部觸控防穿透）、`src/main.ts`（啟動屬性、直立守衛、觸控端跳過自動恢復）與 `tests/release/smoke.mjs`（Web manifest 驗證＋Desktop 零 PWA 洩漏斷言）。
+- [x] 驗證全數通過：PR 1 + PR 2 Vitest 21/21（max `3.0ms`）、`lint:test` 0 errors、`typecheck:test` 0 diagnostics、`build:web` 與 `build:desktop` 雙目標成功且 PWA 隔離斷言通過。
+
+### 2. 下一步
+- 實作 **PR 3**：`TouchControlsOverlay` + `touch-controls.css`、`QuickDuelConfig` + `QuickDuelConfig.test.ts`、`QuickDuelSetupUI`、`QuickDuelScene`、`MainMenuUI` + `main.ts` 動態 `import()` 接線，以及 `ai_share/ARCHITECTURE.md` 更新。

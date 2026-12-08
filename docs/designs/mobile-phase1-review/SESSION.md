@@ -245,3 +245,17 @@ SagaBurst-3D-Game/
 
 ### 2. 下一步
 - 實作 **PR 3**：`TouchControlsOverlay` + `touch-controls.css`、`QuickDuelConfig` + `QuickDuelConfig.test.ts`、`QuickDuelSetupUI`、`QuickDuelScene`、`MainMenuUI` + `main.ts` 動態 `import()` 接線，以及 `ai_share/ARCHITECTURE.md` 更新。
+
+---
+
+## Session #7（接續同日）— 2026-12-08：PR 3 觸控 HUD 與獨立 1v1 競技場完成（Phase 1 閉環就緒）
+
+### 1. 本次執行項目
+- [x] 新增 `src/input/TouchControlsOverlay.ts` + `touch-controls.css`（`z-index: 950`、浮動搖桿＋衝刺、右區視角、動態副鍵＋取消提示、背包／暫停鈕、觸控 HUD 重排與 DEV `Alt` 鎖定虛擬第一指）。
+- [x] 新增 `src/arena/QuickDuelConfig.ts` + `tests/arena/QuickDuelConfig.test.ts`（純程序化 T3 步戰裝備池，零外部武器 GLB，複用 `UNIT_PRESETS` 與 `getOrdinarySoldierHp`）。
+- [x] 新增 `src/arena/QuickDuelSetupUI.ts` + `quick-duel.css`（1 頁式橫屏設定面板）與 `src/arena/QuickDuelScene.ts`（階級感知預載、`ArenaChaseRoute` 階梯追蹤、`Camera → Player → TouchCombatAdapter.tick()` 每幀順序、`ProjectileContactQuery`、`DamageRouter`、原地再戰與 `webglcontextlost` 保護）。
+- [x] 更新 `src/ui/MainMenuUI.ts`、`src/main.ts`（動態 `import()`、重入防呆與載入重試恢復）與 `ai_share/ARCHITECTURE.md`。
+- [x] 驗證全數通過：Phase 1 測試 23/23（max `2.8ms`）、全庫 Vitest 154 檔 961/961（max `53.1ms`）＋ Node `.test.cjs` 33/33（合計 `994 / 1,000`）、`lint:test` 0 errors、`typecheck:test` 0 diagnostics、`build:web` 與 `build:desktop` 雙目標成功。
+
+### 2. 下一步
+- 本機 `npm run dev` + Chrome DevTools（`?touch=1`）與 iOS Simulator / 實機 HTTPS（Fork GitHub Pages）進行 CUJ 1–4 手感與實機冒煙測試，確認無誤後即可依 3 個獨立功能 commit（PR 1 `9a9f3328`、PR 2 `f7a473be`、PR 3）乾淨 cherry-pick 推回上游。

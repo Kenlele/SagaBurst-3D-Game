@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="SagaBurst — Fight alongside Viking and Roman armies in a 3D action game." />
     <title>SagaBurst</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -615,8 +615,36 @@
         letter-spacing: 0.1em;
         margin-bottom: 18px;
         border-bottom: 1px solid rgba(232, 201, 106, 0.3);
-        padding-bottom: 8px;
+        padding: 0 52px 8px;
         text-align: center;
+      }
+      #character-modal-close {
+        position: absolute;
+        top: 10px;
+        right: 12px;
+        min-width: 44px;
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid rgba(232, 201, 106, 0.45);
+        border-radius: 8px;
+        background: rgba(24, 20, 16, 0.9);
+        color: #f3e6c8;
+        font-size: 24px;
+        line-height: 1;
+        cursor: pointer;
+      }
+      #character-modal-close:hover {
+        background: rgba(232, 201, 106, 0.2);
+        border-color: rgba(232, 201, 106, 0.8);
+      }
+      #shield-hud {
+        position: absolute;
+        left: 24px;
+        bottom: 145px;
+        color: #eee;
+        pointer-events: none;
       }
       .equipment-tabs {
         display: flex;
@@ -1024,6 +1052,7 @@
 
       <!-- RPG Character & Equipment Modal (Tab key toggle) -->
       <div id="character-modal" role="dialog" aria-modal="true" aria-labelledby="equipment-title" inert>
+        <button type="button" id="character-modal-close" aria-label="關閉裝備視窗">×</button>
         <h2 id="equipment-title">角色與裝備 Character & Equipment</h2>
         <div class="equipment-tabs" role="tablist" aria-label="角色與裝備分頁">
           <button id="equipment-tab-skills" class="equipment-tab" role="tab" aria-controls="equipment-panel-skills" aria-selected="false" tabindex="-1">技能 Skills</button>
@@ -1048,7 +1077,7 @@
       </div>
 
       <!-- Damage numbers overlay container -->
-      <div id="shield-hud" style="position:absolute;left:24px;bottom:145px;color:#eee;pointer-events:none" hidden></div>
+      <div id="shield-hud" hidden></div>
       <div id="damage-container" style="position: absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; overflow:hidden;"></div>
 
       <!-- Quiver HUD -->

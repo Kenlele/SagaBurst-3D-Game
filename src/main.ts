@@ -37,6 +37,8 @@ import { BattleReferenceUI } from './ui/BattleReferenceUI'
 import { BattleSetupUI } from './ui/BattleSetupUI'
 import { CampaignSetupUI } from './ui/CampaignSetupUI'
 import { MainMenuUI } from './ui/MainMenuUI'
+import { applyPlatformDocumentAttributes, platformCapabilities } from './platform/PlatformCapabilities'
+import { installViewportOrientationGuard } from './platform/ViewportOrientationGuard'
 import { HorseAssetLoadError } from './world/HorseAssetRegistry'
 
 if (import.meta.env.DEV) void import('./debug/EquipmentRenderCensus')
@@ -215,6 +217,9 @@ async function resumeStoredCareerMission(missionId: string, build: () => CareerC
 }
 
 async function bootstrap(): Promise<void> {
+  const caps = platformCapabilities()
+  applyPlatformDocumentAttributes(caps)
+  installViewportOrientationGuard(caps)
   const query = new URLSearchParams(window.location.search)
   // LAN co-op runs before every save/session route: a guest never resumes its own Career inside the host's mission.
   const coop = coopSession()
@@ -266,11 +271,11 @@ async function bootstrap(): Promise<void> {
   }
   // Legacy public trial links now enter the unified sandbox. This takes priority
   // over Career/session resumes and does not inspect or change those saves.
-  if (query.get('training') === '1' || query.get('freeride') === '1') {
+  if (!caps.isTouchMode && (query.get('training') === '1' || query.get('freeride') === '1')) {
     await launchGame(undefined, undefined, true)
     return
   }
-  const menuOnly = query.get('menu') === '1'
+  const menuOnly = query.get('menu') === '1' || caps.isTouchMode
   if (import.meta.env.DEV && ['viking-t4', 'roman-t4', 'centurion-t4', 'viking-heavy-t4', 'viking-heavy-t5', 'maki-t4', 'roman-t5', 'viking-t5', 'byzantine-t5', 'roman-civilian', 'viking-civilian', 'roman-t1', 'roman-t2', 'roman-t3', 'viking-t1', 'viking-t2', 'viking-t3'].includes(query.get('devhero') ?? '')) {
     const { launchVikingHeroPreview, ROMAN_HERO } = await import('./debug/VikingHeroPreview')
     const { HERO_ASSETS } = await import('./world/HeroAssetCatalog')

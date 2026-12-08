@@ -1,0 +1,58 @@
+#orientation-guard {
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding:
+    max(24px, env(safe-area-inset-top))
+    max(24px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom))
+    max(24px, env(safe-area-inset-left));
+  width: 100vw;
+  height: 100dvh;
+  background: rgba(17, 14, 11, 0.98);
+  color: #f2e6cf;
+  text-align: center;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#orientation-guard.visible {
+  display: flex;
+}
+
+#orientation-guard .orientation-guard-card {
+  max-width: 340px;
+  padding: 24px 28px;
+  border: 1.5px solid rgba(232, 201, 106, 0.55);
+  border-radius: 12px;
+  background: rgba(28, 23, 18, 0.94);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7);
+}
+
+#orientation-guard .orientation-guard-icon {
+  font-size: 42px;
+  line-height: 1;
+  margin-bottom: 12px;
+  color: #e8c96a;
+}
+
+#orientation-guard h2 {
+  font-size: 20px;
+  font-weight: 700;
+  color: #e8c96a;
+  margin-bottom: 10px;
+}
+
+#orientation-guard p {
+  font-size: 16px;
+  line-height: 1.5;
+  color: #ddd3c0;
+}

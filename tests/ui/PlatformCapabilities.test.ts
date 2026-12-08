@@ -8,6 +8,7 @@ import {
   isModeEnabledOnPlatform,
   MOBILE_PHASE1_MODES,
 } from '../../src/platform/MobileFeatureGate'
+import { isPortraitViewport } from '../../src/platform/ViewportOrientationGuard'
 import { resolveRenderProfile } from '../../src/rendering/SceneRenderer'
 
 function env(overrides: Partial<PlatformEnvSnapshot> = {}): PlatformEnvSnapshot {
@@ -123,5 +124,16 @@ describe('PlatformCapabilities & MobileFeatureGate', () => {
 
     const invalidViewport = resolveRenderProfile({ isTouchMode: true, devicePixelRatio: 3 }, 0, 0, 2)
     expect(invalidViewport).toEqual({ maxPixelRatio: 1, antialias: false })
+  })
+
+  it('evaluates portrait blocking from visualViewport/inner dimensions with media fallback', () => {
+    expect(isPortraitViewport({ width: 393, height: 852, mediaMatchesPortrait: true })).toBe(true)
+    expect(isPortraitViewport({ width: 852, height: 393, mediaMatchesPortrait: false })).toBe(false)
+    // Prefer concrete viewport aspect when Split View or soft keyboard disagrees with media query
+    expect(isPortraitViewport({ width: 500, height: 800, mediaMatchesPortrait: false })).toBe(true)
+    expect(isPortraitViewport({ width: 800, height: 500, mediaMatchesPortrait: true })).toBe(false)
+    // Fallback to media query when dimensions are zero/invalid
+    expect(isPortraitViewport({ width: 0, height: 0, mediaMatchesPortrait: true })).toBe(true)
+    expect(isPortraitViewport({ width: 0, height: 0, mediaMatchesPortrait: false })).toBe(false)
   })
 })

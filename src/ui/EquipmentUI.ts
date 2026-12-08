@@ -88,12 +88,20 @@ export class EquipmentUI {
 
   get visible(): boolean { return this.isOpen }
 
-  constructor() {
+  constructor(onCloseRequest?: () => void) {
     this.modal           = document.getElementById('character-modal')!
     this.skillListEl     = document.getElementById('skill-list')!
     this.inventoryListEl = document.getElementById('inventory-list')!
     this.squadListEl     = document.getElementById('squad-list')!
     this.townListEl      = document.getElementById('town-equipment-list')
+    const closeBtn = document.getElementById('character-modal-close')
+    if (closeBtn) {
+      closeBtn.onclick = () => {
+        if (!this.isOpen) return
+        if (onCloseRequest) onCloseRequest()
+        else this.close()
+      }
+    }
     this.tabs = Array.from(this.modal.querySelectorAll<HTMLButtonElement>('.equipment-tabs > [role="tab"]'))
     this.panels = this.tabs.map(tab => document.getElementById(tab.getAttribute('aria-controls')!)!)
     this.tabs.forEach((tab, index) => {

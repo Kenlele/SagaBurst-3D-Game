@@ -32,14 +32,29 @@ for (const file of publicFiles) {
 const html = await readFile(path.join(outDir, 'index.html'), 'utf8')
 assert.match(html, new RegExp(`src="${base}assets/[^" ]+\\.js"`))
 assert.match(html, new RegExp(`href="${base}assets/[^" ]+\\.css"`))
+if (desktop) {
+  assert.doesNotMatch(html, /manifest\.webmanifest/i, 'Desktop build must not include PWA manifest link')
+  assert.doesNotMatch(html, /apple-mobile-web-app-/i, 'Desktop build must not include Apple PWA meta tags')
+  assert.doesNotMatch(html, /apple-touch-icon/i, 'Desktop build must not include Apple touch icon link')
+  await assert.rejects(() => stat(path.join(outDir, 'manifest.webmanifest')), 'Desktop build must not emit manifest.webmanifest')
+} else {
+  assert.match(html, /href="\.\/manifest\.webmanifest"/, 'Web build must include relative PWA manifest link')
+  assert.match(html, /name="apple-mobile-web-app-capable"/, 'Web build must include Apple standalone meta')
+  const manifestRaw = await readFile(path.join(outDir, 'manifest.webmanifest'), 'utf8')
+  const manifest = JSON.parse(manifestRaw)
+  assert.equal(manifest.display, 'standalone', 'Web PWA manifest must use standalone display')
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2, 'Web PWA manifest must declare icons')
+}
 const builtFiles = await files(path.join(outDir, 'assets'))
 const audioSource = await readFile('src/audio/SoundManager.ts', 'utf8')
 const audioCount = [...audioSource.matchAll(/new URL\('.*?\.wav'/g)].length
 assert.equal(builtFiles.filter(file => file.endsWith('.wav')).length, audioCount, 'All referenced sound and voice files must be emitted')
 // Fetch every runtime model, manifest, KTX2 texture and decoder from the actual origin.
 const runtimeFiles = publicFiles.filter(file => /\.(glb|gltf|ktx2|wasm|js)$/.test(file) || /(?:manifest|attachment)\.json$/.test(file))
+const pwaUrls = desktop ? [] : [`${base}manifest.webmanifest`, `${base}icons/icon-180.png`, `${base}icons/icon-512.png`]
 const urls = [...runtimeFiles.map(file => base + path.relative('public', file).split(path.sep).join('/')),
-  ...builtFiles.map(file => base + path.relative(outDir, file).split(path.sep).join('/'))]
+  ...builtFiles.map(file => base + path.relative(outDir, file).split(path.sep).join('/')),
+  ...pwaUrls]
 let server, browser, application
 const userData = desktop ? await mkdtemp(path.join(os.tmpdir(), 'sagaburst-smoke-')) : undefined
 try {
@@ -91,7 +106,7 @@ try {
         const bytes = new Uint8Array(await response.arrayBuffer())
         if (!bytes.length) failed.push(`Empty ${url}`)
         if (url.endsWith('.glb') && String.fromCharCode(...bytes.slice(0, 4)) !== 'glTF') failed.push(`Invalid GLB ${url}`)
-        if (url.endsWith('.json')) JSON.parse(new TextDecoder().decode(bytes))
+        if (url.endsWith('.json') || url.endsWith('.webmanifest')) JSON.parse(new TextDecoder().decode(bytes))
       } catch (error) { failed.push(`${url}: ${error.message}`) }
     }
     return failed

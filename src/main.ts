@@ -29,6 +29,7 @@ import { createCareerVeteranOutpostLaunch } from './career/CareerVeteranOutpost'
 import { createCareerCommanderOutpostLaunch,isCareerCommanderOutpostMission } from './career/CommanderOutpost'
 import { Game } from './Game'
 import { coopSession, parseCoopInviteParams, type CoopInviteParams } from './coop/CoopLink'
+import type { PvpDuelConfig } from './coop/PvpProtocol'
 import { announceCoopLaunch, consumeCoopGuestLaunch, isCoopGuestLaunch, listenForCoopLaunch, showCoopGuestEnd } from './coop/CoopLaunch'
 import { mountCoopBadge, showCoopGuestWaiting, showCoopLobby } from './coop/CoopLobbyUI'
 import { enterCareerTown,recoverSettledStartupMissionReturn,TOWN_ENTRY_KEY } from './town/CareerTownEntry'
@@ -236,8 +237,59 @@ async function bootstrap(): Promise<void> {
     else await (await import('./coop/CoopGuestScenes')).launchCoopGuestArena(container!)
     return
   }
+  let showHome: () => void = () => { window.location.assign(window.location.pathname) }
+  let pvpDuelLaunchPending = false
+  const launchPvpDuel = async (config: PvpDuelConfig): Promise<void> => {
+    if (pvpDuelLaunchPending) return
+    pvpDuelLaunchPending = true
+    const status = document.createElement('div')
+    status.id = 'pvp-duel-loading'
+    status.setAttribute('role', 'status')
+    status.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;color:#eee;background:#171411;z-index:9998;font:16px system-ui'
+    status.textContent = '正在載入 1v1 線上 PK 競技場…'
+    document.body.appendChild(status)
+    try {
+      const { PvpDuelScene } = await import('./arena/PvpDuelScene')
+      const duel = await PvpDuelScene.create(
+        container!,
+        config,
+        {
+          onReturnToMenu: () => {
+            if (coop.isGuest) {
+              void coop.leave().finally(() => showHome())
+            } else {
+              showHome()
+            }
+          },
+        },
+        text => { status.textContent = text },
+      )
+      status.remove()
+      pvpDuelLaunchPending = false
+      duel.start()
+    } catch (error) {
+      status.remove()
+      pvpDuelLaunchPending = false
+      console.error('[PvpDuel] Scene load failed', error)
+      showCareerRecoveryError('1v1 線上 PK 競技場載入失敗，請檢查網路後重試。', () => {
+        document.getElementById('career-recovery-error')?.remove()
+        void launchPvpDuel(config)
+      }, '重試載入')
+      const back = document.createElement('button')
+      back.textContent = '返回主選單'
+      back.onclick = () => {
+        document.getElementById('career-recovery-error')?.remove()
+        showHome()
+      }
+      document.getElementById('career-recovery-error')?.append(back)
+    }
+  }
+
   if (coop.isGuest) {
-    showCoopGuestWaiting(() => window.location.assign(window.location.pathname))
+    showCoopGuestWaiting(
+      () => window.location.assign(window.location.pathname),
+      config => { void launchPvpDuel(config) },
+    )
     return
   }
   if (import.meta.env.DEV && query.get('careerQa') === 'retirement') {
@@ -481,7 +533,6 @@ async function bootstrap(): Promise<void> {
   }
 
   // 3. Official entry: choose Custom Battle or Campaign first.
-  let showHome: () => void
 
   const showCampaignSetup = (initialTarget?: DefenseCampaignSetupTarget): void => {
     const campaignUI = new CampaignSetupUI()
@@ -590,8 +641,12 @@ async function bootstrap(): Promise<void> {
     showCoopLobby(
       showHome,
       () => enterCareerTown(container!, launchCareerCombat, showHome, handleCareerMissionError, launchCareerTutorial),
-      () => showCoopGuestWaiting(() => window.location.assign(window.location.pathname)),
+      () => showCoopGuestWaiting(
+        () => window.location.assign(window.location.pathname),
+        config => { void launchPvpDuel(config) },
+      ),
       invite,
+      config => { void launchPvpDuel(config) },
     )
   }
 

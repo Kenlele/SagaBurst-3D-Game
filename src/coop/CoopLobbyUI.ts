@@ -1,4 +1,6 @@
-/** Online (Cloudflare Workers) & LAN co-op lobby, guest waiting room and persistent link badge. */
+/** Online (Cloudflare Workers) & LAN co-op/PvP lobby, guest waiting room and persistent link badge. */
+import { DUEL_ARENA_LABELS, type DuelArenaId } from '../arena/DuelArenaCatalog'
+import type { CharacterFaction } from '../world/CharacterVisuals'
 import {
   buildCoopInviteUrl,
   coopSession,
@@ -11,6 +13,7 @@ import {
   type CoopInviteParams,
   type CoopMode,
 } from './CoopLink'
+import { createPvpDuelConfig, parsePvpDuelConfig, type PvpDuelConfig } from './PvpProtocol'
 
 const RELAY_STORAGE_KEY = 'sagaburst_coop_relay_url'
 const STYLE_ID = 'coop-lobby-style'
@@ -31,11 +34,14 @@ function installStyles(): void {
     .coop-section{display:flex;flex-direction:column;gap:12px}
     .coop-label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#cbb997}
     .coop-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-    .coop-row input,.coop-label input{flex:1;min-width:160px;padding:9px 11px;border-radius:6px;border:1px solid #6d5532;background:#15110c;color:#f3e7cf;font:inherit}
+    .coop-row input,.coop-label input,.coop-row select{flex:1;min-width:160px;padding:9px 11px;border-radius:6px;border:1px solid #6d5532;background:#15110c;color:#f3e7cf;font:inherit}
     .coop-btn{padding:9px 16px;border-radius:6px;border:1px solid #a07a3e;background:#3a2c18;color:#f6e9cf;font:inherit;cursor:pointer}
+    .coop-btn.pvp{border-color:#d98a4a;background:#5a2618;color:#fff1dc;font-weight:600}
+    .coop-btn.pvp:hover:not(:disabled){background:#70301e}
     .coop-btn:hover:not(:disabled){background:#4b3920}
     .coop-btn:disabled{opacity:.55;cursor:not-allowed}
     .coop-btn.secondary{background:transparent;border-color:#6d5532}
+    .coop-pvp-box{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:8px;background:#1a130e;border:1px solid #9b5b34}
     .coop-room-box{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:8px;background:#15110c;border:1px solid #8a6a3a}
     .coop-room-code{font:700 28px/1.2 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.18em;color:#ffd98a}
     .coop-status{padding:10px 12px;border-radius:6px;background:#15110c;border:1px solid #3c3020;white-space:pre-line}
@@ -93,23 +99,24 @@ function statusText(): string {
   if (state.mode === 'online') {
     const roomLabel = state.roomCode ?? state.address ?? '—'
     if (link.isHost) {
-      return `線上房間已建立（房號 ${roomLabel}）\n把上方房間碼或邀請連結傳給隊友即可跨網加入。\n${link.peerConnected ? '✔ 隊友已加入。進入生涯模式後，隊友會跟著你進城鎮、戰場與競技場。' : '等待隊友加入…'}`
+      return `線上房間已建立（房號 ${roomLabel}）\n把上方房間碼或邀請連結傳給對方即可跨網加入。\n${link.peerConnected ? '✔ 對方已加入！可立刻點下方「開始 1v1 PK 決鬥」或「進入生涯模式（合作）」。' : '等待對方加入…（也可以先按「開始 1v1 PK 決鬥」進場等對方）'}`
     }
-    return link.peerConnected ? `已加入線上房間 ${roomLabel}。` : `已連上線上房間 ${roomLabel}，等待主機回應…`
+    return link.peerConnected ? `已加入線上房間 ${roomLabel}，等待主機開啟 1v1 PK 或生涯模式…` : `已連上線上房間 ${roomLabel}，等待主機回應…`
   }
   if (link.isHost) {
     const addresses = state.addresses?.length ? state.addresses.map(a => `${a}`).join('、') : '（找不到區網 IP，請在系統設定查看本機 IP）'
-    return `區網房間已建立（連接埠 ${state.port}）\n請隊友輸入這台電腦的 IP：${addresses}\n${link.peerConnected ? '✔ 隊友已加入。進入生涯模式後，隊友會跟著你進城鎮、戰場與競技場。' : '等待隊友加入…'}`
+    return `區網房間已建立（連接埠 ${state.port}）\n請對方輸入這台電腦的 IP：${addresses}\n${link.peerConnected ? '✔ 對方已加入！可點下方「開始 1v1 PK 決鬥」或「進入生涯模式（合作）」。' : '等待對方加入…'}`
   }
   return link.peerConnected ? `已連線到主機 ${state.address}。` : `已連上 ${state.address}，等待主機回應…`
 }
 
-/** Main-menu entry: create or join an Online (Cloudflare) or LAN room. */
+/** Main-menu entry: create or join an Online (Cloudflare) or LAN room for 1v1 PK or Co-op. */
 export function showCoopLobby(
   onBack: () => void,
   onEnterCareer: () => void,
   onGuestJoined: () => void,
   initialInvite?: CoopInviteParams | null,
+  onStartPvp?: (config: PvpDuelConfig) => void,
 ): () => void {
   installStyles()
   const link = coopSession()
@@ -181,18 +188,40 @@ export function showCoopLobby(
       : `網頁版區網需要主機先在專案目錄執行 npm run coop:hub，並用 npm run dev -- --host 讓隊友開啟主機的網址。` }),
   )
 
-  const careerButton = el('button', { type: 'button', className: 'coop-btn', textContent: '進入生涯模式' })
+  const arenaSelect = el('select')
+  arenaSelect.setAttribute('aria-label', '1v1 PK 場地')
+  arenaSelect.append(
+    el('option', { value: 'roman-colosseum', textContent: `場地：${DUEL_ARENA_LABELS['roman-colosseum']}` }),
+    el('option', { value: 'viking-valhalla', textContent: `場地：${DUEL_ARENA_LABELS['viking-valhalla']}` }),
+  )
+  const matchupSelect = el('select')
+  matchupSelect.setAttribute('aria-label', '1v1 PK 陣營對戰')
+  matchupSelect.append(
+    el('option', { value: 'viking:roman', textContent: '陣營：主機(維京) vs 隊友(羅馬)' }),
+    el('option', { value: 'roman:viking', textContent: '陣營：主機(羅馬) vs 隊友(維京)' }),
+    el('option', { value: 'viking:viking', textContent: '陣營：維京內戰' }),
+    el('option', { value: 'roman:roman', textContent: '陣營：羅馬內戰' }),
+  )
+  const pvpButton = el('button', { type: 'button', className: 'coop-btn pvp', textContent: '⚔️ 開始 1v1 PK 決鬥' })
+  const pvpBox = el('div', { className: 'coop-pvp-box' },
+    el('strong', { textContent: '⚔️ 1v1 線上 PK 決鬥（玩家互砍分勝負）' }),
+    el('div', { className: 'coop-row' }, arenaSelect, matchupSelect),
+    el('div', { className: 'coop-row' }, pvpButton),
+  )
+
+  const careerButton = el('button', { type: 'button', className: 'coop-btn', textContent: '進入生涯模式（雙人合作）' })
   const leaveButton = el('button', { type: 'button', className: 'coop-btn secondary', textContent: '中斷連線' })
   const backButton = el('button', { type: 'button', className: 'coop-btn secondary', textContent: '返回主選單' })
 
   card.append(
-    el('h1', { textContent: '雙人合作 CO-OP' }),
-    el('p', { className: 'coop-muted', textContent: '隊友會跟著主機進入同一個城鎮、戰場或競技場：城鎮裡可以一起走動；競技場單挑變成 2v1；賽馬三人同場，最快的人才有獎勵。主機照自己的階級指揮任務部隊與私兵；隊友只能指揮自己的 HR 私兵（會帶自己存檔裡的私兵參戰）。除了隊友贏得的賽馬獎勵，合作模式不會寫入隊友的存檔。' }),
+    el('h1', { textContent: '線上對戰 / 合作' }),
+    el('p', { className: 'coop-muted', textContent: '建立房間後可選擇「⚔️ 1v1 PK 決鬥」（兩人直接進競技場實時對決，支援舉盾格擋、換裝、弓箭、連戰計分），或「進入生涯模式」雙人合作逛城鎮、打戰場、2v1 競技場與賽馬。' }),
     el('div', { className: 'coop-tabs' }, onlineTabBtn, lanTabBtn),
     onlineSection,
     lanSection,
     status,
     error,
+    pvpBox,
     el('div', { className: 'coop-row' }, careerButton, leaveButton, backButton),
   )
   panel.append(card)
@@ -219,7 +248,9 @@ export function showCoopLobby(
     error.hidden = !link.state.error || link.connected
     const busy = link.state.status === 'connecting'
     hostOnlineButton.disabled = joinOnlineButton.disabled = hostLanButton.disabled = joinLanButton.disabled = busy
-    careerButton.hidden = !(link.isHost && link.connected)
+    const hostReady = link.isHost && link.connected
+    pvpBox.hidden = !(hostReady && onStartPvp)
+    careerButton.hidden = !hostReady
     leaveButton.hidden = !link.role
     if (link.isGuest && link.connected) { dispose(); onGuestJoined() }
   }
@@ -299,6 +330,15 @@ export function showCoopLobby(
   address.onkeydown = event => { if (event.key === 'Enter') joinLan() }
 
   leaveButton.onclick = () => { void link.leave() }
+  pvpButton.onclick = () => {
+    if (!onStartPvp) return
+    const arenaId = (arenaSelect.value === 'viking-valhalla' ? 'viking-valhalla' : 'roman-colosseum') as DuelArenaId
+    const [hostRaw, guestRaw] = matchupSelect.value.split(':')
+    const hostFaction: CharacterFaction = hostRaw === 'roman' ? 'roman' : 'viking'
+    const guestFaction: CharacterFaction = guestRaw === 'roman' ? 'roman' : 'viking'
+    dispose()
+    onStartPvp(createPvpDuelConfig(arenaId, hostFaction, guestFaction))
+  }
   careerButton.onclick = () => { dispose(); onEnterCareer() }
   backButton.onclick = () => { dispose(); onBack() }
 
@@ -314,25 +354,44 @@ export function showCoopLobby(
   return dispose
 }
 
-/** Guest between missions: nothing to do but wait for the host's launch. */
-export function showCoopGuestWaiting(onLeave: () => void): () => void {
+/** Guest between missions: waits for host's Career launch or 1v1 PvP Duel start. */
+export function showCoopGuestWaiting(
+  onLeave: () => void,
+  onStartPvp?: (config: PvpDuelConfig) => void,
+): () => void {
   installStyles()
   const link = coopSession()
   const panel = el('section', { className: 'coop-panel', id: 'coop-guest-waiting' })
   const status = el('p', { className: 'coop-status' })
   const leave = el('button', { type: 'button', className: 'coop-btn secondary', textContent: '離開房間' })
   panel.append(el('div', { className: 'coop-card' },
-    el('h1', { textContent: '等待主機' }),
-    el('p', { className: 'coop-muted', textContent: '主機進入生涯模式後，你會自動進入主機的城鎮，並跟著主機出戰。' }),
+    el('h1', { textContent: '等待主機開戰' }),
+    el('p', { className: 'coop-muted', textContent: '主機按下「⚔️ 開始 1v1 PK 決鬥」或「進入生涯模式」後，你會自動進入競技場或城鎮。' }),
     status, el('div', { className: 'coop-row' }, leave)))
   document.body.append(panel)
+  let disposed = false
   const render = (): void => {
     status.textContent = link.connected ? statusText() : '與主機的連線已中斷；可離開房間後重新加入。'
   }
   const offChange = link.onChange(render)
+  const offPvp = link.on('pvp_start', message => {
+    if (disposed || !onStartPvp) return
+    const config = parsePvpDuelConfig(message.config)
+    if (!config) return
+    dispose()
+    onStartPvp(config)
+  })
+  function dispose(): void {
+    if (disposed) return
+    disposed = true
+    offChange()
+    offPvp()
+    panel.remove()
+  }
   render()
-  leave.onclick = () => { offChange(); panel.remove(); void link.leave().then(onLeave) }
-  return () => { offChange(); panel.remove() }
+  if (link.connected) link.send({ t: 'hello' })
+  leave.onclick = () => { dispose(); void link.leave().then(onLeave) }
+  return dispose
 }
 
 /** Small persistent indicator of the co-op link in every scene. */

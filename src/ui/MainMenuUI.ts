@@ -87,9 +87,9 @@ const MENU_CARDS: readonly MainMenuCardSpec[] = [
     mode: 'coop',
     id: 'main-menu-coop',
     className: 'main-menu-card',
-    title: '雙人合作',
-    subtitle: 'ONLINE / LAN CO-OP',
-    description: '線上房間碼跨網連線，或同 WiFi 區網直連，一起出戰生涯任務',
+    title: '線上對戰 / 合作',
+    subtitle: '1V1 PK & CO-OP',
+    description: 'Cloudflare 房間碼跨網 1v1 PK 決鬥，或雙人合作出戰生涯任務',
     onClick: actions => actions.onCoop?.(),
   },
 ]
